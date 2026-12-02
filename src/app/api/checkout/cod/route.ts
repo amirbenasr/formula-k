@@ -1,3 +1,4 @@
+import { type AppliedPromo, PromoError, redeemPromo, resolvePromo } from '@/lib/promo/server'
 import { awardPoints, processReferralReward } from '@/utilities/rewards'
 import config from '@payload-config'
 import { NextRequest, NextResponse } from 'next/server'
@@ -8,7 +9,7 @@ export async function POST(request: NextRequest) {
     const payload = await getPayload({ config })
     const body = await request.json()
 
-    const { cartId, customerEmail, billingAddress, shippingAddress, userId } = body
+    const { cartId, customerEmail, billingAddress, shippingAddress, userId, promoCode } = body
 
     if (!cartId) {
       return NextResponse.json({ error: 'Cart ID is required' }, { status: 400 })
@@ -67,6 +68,26 @@ export async function POST(request: NextRequest) {
       }
     })
 
+    // A promo code is re-checked here against the phone on the order: the
+    // checkout preview is only a convenience and is never trusted.
+    let promo: AppliedPromo | undefined
+    if (typeof promoCode === 'string' && promoCode.trim()) {
+      try {
+        promo = await resolvePromo(payload, {
+          code: promoCode,
+          phone: (shippingAddress || billingAddress)?.phone,
+          subtotal: total,
+        })
+      } catch (error) {
+        if (error instanceof PromoError) {
+          return NextResponse.json({ error: error.message }, { status: error.status })
+        }
+        throw error
+      }
+    }
+    const discount = promo?.discount ?? 0
+    const amount = Math.round((total - discount) * 1000) / 1000
+
     // Create the order
     //
     // Stock is moved by the `orders` collection itself, not here: the
@@ -83,10 +104,15 @@ export async function POST(request: NextRequest) {
         customer: userId || null,
         customerEmail: customerEmail || null,
         status: 'processing',
-        amount: total,
+        amount,
+        ...(promo
+          ? { promoCode: promo.code, promoDiscount: discount, promoReward: promo.shortLabel }
+          : {}),
         currency: 'USD',
       },
     })
+
+    if (promo) await redeemPromo(payload, promo, order.id)
 
     // Mark cart as purchased
     await payload.update({
@@ -109,8 +135,8 @@ export async function POST(request: NextRequest) {
       if (user?.rewardsEnabled) {
         // Award points based on order total (1 point per TND, with tier multiplier)
         const result = await awardPoints(payload, userId, 'purchase', {
-          points: Math.floor(total),
-          description: `Order #${order.id} - Earned ${Math.floor(total)} base points`,
+          points: Math.floor(amount),
+          description: `Order #${order.id} - Earned ${Math.floor(amount)} base points`,
           orderId: order.id,
         })
         pointsEarned = result.pointsAwarded
@@ -143,6 +169,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       orderId: order.id,
+      total: amount,
+      discount,
+      productIds: orderItems.map((item) => String(item.product)),
+      itemCount: orderItems.reduce((sum, item) => sum + item.quantity, 0),
       message: 'Order placed successfully. Pay on delivery.',
       pointsEarned,
     })

@@ -85,6 +85,8 @@ export interface Config {
     'ai-action-logs': AiActionLog;
     'ai-conversations': AiConversation;
     'competitor-prices': CompetitorPrice;
+    subscribers: Subscriber;
+    'promo-codes': PromoCode;
     forms: Form;
     'form-submissions': FormSubmission;
     addresses: Address;
@@ -125,6 +127,8 @@ export interface Config {
     'ai-action-logs': AiActionLogsSelect<false> | AiActionLogsSelect<true>;
     'ai-conversations': AiConversationsSelect<false> | AiConversationsSelect<true>;
     'competitor-prices': CompetitorPricesSelect<false> | CompetitorPricesSelect<true>;
+    subscribers: SubscribersSelect<false> | SubscribersSelect<true>;
+    'promo-codes': PromoCodesSelect<false> | PromoCodesSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
     addresses: AddressesSelect<false> | AddressesSelect<true>;
@@ -322,6 +326,15 @@ export interface Order {
   status?: OrderStatus;
   amount?: number | null;
   currency?: 'USD' | null;
+  promoCode?: string | null;
+  /**
+   * e.g. "-10%" or "Masque offert" — add the gift to the parcel.
+   */
+  promoReward?: string | null;
+  /**
+   * Dinars taken off the amount.
+   */
+  promoDiscount?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1440,6 +1453,50 @@ export interface CompetitorPrice {
   createdAt: string;
 }
 /**
+ * Newsletter and campaign sign-ups. Export these for email or WhatsApp campaigns.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscribers".
+ */
+export interface Subscriber {
+  id: number;
+  email?: string | null;
+  /**
+   * Tunisian mobile, 8 digits.
+   */
+  phone?: string | null;
+  source: 'footer' | 'campaign';
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Codes won on the Tag & Glow scratch card. A code only works with the phone number it was issued to.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "promo-codes".
+ */
+export interface PromoCode {
+  id: number;
+  code: string;
+  prize: 'pct10' | 'freeMask' | 'pct20';
+  /**
+   * 8 digits, Tunisian mobile.
+   */
+  phone: string;
+  /**
+   * Handle they gave when scratching, to cross-check the post comments.
+   */
+  instagram?: string | null;
+  campaign: string;
+  status: 'issued' | 'redeemed' | 'void';
+  validFrom: string;
+  validUntil: string;
+  order?: (number | null) | Order;
+  redeemedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "form-submissions".
  */
@@ -1523,6 +1580,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'competitor-prices';
         value: number | CompetitorPrice;
+      } | null)
+    | ({
+        relationTo: 'subscribers';
+        value: number | Subscriber;
+      } | null)
+    | ({
+        relationTo: 'promo-codes';
+        value: number | PromoCode;
       } | null)
     | ({
         relationTo: 'forms';
@@ -1987,6 +2052,35 @@ export interface CompetitorPricesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subscribers_select".
+ */
+export interface SubscribersSelect<T extends boolean = true> {
+  email?: T;
+  phone?: T;
+  source?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "promo-codes_select".
+ */
+export interface PromoCodesSelect<T extends boolean = true> {
+  code?: T;
+  prize?: T;
+  phone?: T;
+  instagram?: T;
+  campaign?: T;
+  status?: T;
+  validFrom?: T;
+  validUntil?: T;
+  order?: T;
+  redeemedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "forms_select".
  */
 export interface FormsSelect<T extends boolean = true> {
@@ -2307,6 +2401,9 @@ export interface OrdersSelect<T extends boolean = true> {
   status?: T;
   amount?: T;
   currency?: T;
+  promoCode?: T;
+  promoReward?: T;
+  promoDiscount?: T;
   updatedAt?: T;
   createdAt?: T;
 }

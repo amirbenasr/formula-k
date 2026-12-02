@@ -19,8 +19,12 @@ import { useAddresses, useCart } from '@payloadcms/plugin-ecommerce/client/react
 import { Banknote, ChevronDown, Info, ShieldCheck, ShoppingBag, Truck } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+
+import { type AppliedPromoCode, PromoCodeField } from '@/components/checkout/PromoCodeField'
+import { PIXEL_CURRENCY, trackPixel } from '@/lib/metaPixel'
+import { computeDiscount } from '@/lib/promo/tagAndGlow'
 
 /** Matches the "Livraison offerte dès 199 TND" claim in the header. */
 const FREE_SHIPPING_FROM = 199
@@ -60,8 +64,13 @@ const Step: React.FC<{
  * Shared by the desktop sticky panel and the mobile collapsible summary, so the
  * two can never drift apart.
  */
-const OrderSummaryContent: React.FC<{ cart: CartData }> = ({ cart }) => {
+const OrderSummaryContent: React.FC<{
+  cart: CartData
+  promo: AppliedPromoCode | null
+  promoField: React.ReactNode
+}> = ({ cart, promo, promoField }) => {
   const subtotal = cart?.subtotal || 0
+  const discount = promo ? computeDiscount(promo.prize, subtotal) : 0
   const remaining = FREE_SHIPPING_FROM - subtotal
   const items = cart?.items || []
 
@@ -152,6 +161,8 @@ const OrderSummaryContent: React.FC<{ cart: CartData }> = ({ cart }) => {
         </p>
       ) : null}
 
+      {promoField}
+
       <dl className="flex flex-col gap-2 border-t border-border pt-4 text-sm">
         <div className="flex items-center justify-between">
           <dt className="text-muted">Sous-total</dt>
@@ -159,6 +170,20 @@ const OrderSummaryContent: React.FC<{ cart: CartData }> = ({ cart }) => {
             <Price amount={subtotal} />
           </dd>
         </div>
+        {promo && discount > 0 ? (
+          <div className="flex items-center justify-between">
+            <dt className="text-muted">Code {promo.code}</dt>
+            <dd className="font-medium text-primary-ink">
+              −<Price amount={discount} as="span" />
+            </dd>
+          </div>
+        ) : null}
+        {promo?.prize === 'freeMask' ? (
+          <div className="flex items-center justify-between">
+            <dt className="text-muted">Code {promo.code}</dt>
+            <dd className="font-medium text-primary-ink">Masque offert 🎁</dd>
+          </div>
+        ) : null}
         <div className="flex items-center justify-between">
           <dt className="text-muted">Livraison</dt>
           <dd className="text-muted">{remaining > 0 ? 'À régler à la livraison' : 'Offerte'}</dd>
@@ -166,7 +191,7 @@ const OrderSummaryContent: React.FC<{ cart: CartData }> = ({ cart }) => {
         <div className="mt-2 flex items-center justify-between border-t border-border pt-3">
           <dt className="font-medium text-foreground">Total</dt>
           <dd>
-            <Price amount={subtotal} className="text-xl font-semibold" />
+            <Price amount={subtotal - discount} className="text-xl font-semibold" />
           </dd>
         </div>
       </dl>
@@ -187,10 +212,30 @@ export const CheckoutPage: React.FC = () => {
   const [isProcessingOrder, setIsProcessingOrder] = useState(false)
   const [orderPlaced, setOrderPlaced] = useState(false)
   const [summaryOpen, setSummaryOpen] = useState(false)
+  const [promo, setPromo] = useState<AppliedPromoCode | null>(null)
 
   const cartIsEmpty = !cart || !cart.items || !cart.items.length
   const itemCount = cart?.items?.reduce((total, item) => total + (item.quantity || 0), 0) || 0
   const subtotal = cart?.subtotal || 0
+  const discount = promo ? computeDiscount(promo.prize, subtotal) : 0
+  const total = subtotal - discount
+
+  const orderPhone = (billingAddressSameAsShipping ? billingAddress : shippingAddress)?.phone
+
+  // A code is tied to the phone it was won with: a new number needs the code re-checked.
+  useEffect(() => {
+    setPromo(null)
+  }, [orderPhone])
+
+  const promoField = (
+    <PromoCodeField
+      applied={promo}
+      onApply={setPromo}
+      onRemove={() => setPromo(null)}
+      phone={orderPhone}
+      subtotal={subtotal}
+    />
+  )
 
   /**
    * A guest can fill the rest of the form as soon as we have a plausible email.
@@ -200,6 +245,18 @@ export const CheckoutPage: React.FC = () => {
   const contactReady = Boolean(user || isEmail(email))
 
   const canPlaceOrder = Boolean(contactReady && billingAddress)
+
+  // InitiateCheckout once per visit to the page, as soon as a non-empty cart is known.
+  const checkoutTracked = useRef(false)
+  useEffect(() => {
+    if (checkoutTracked.current || cartIsEmpty) return
+    checkoutTracked.current = true
+    trackPixel('InitiateCheckout', {
+      currency: PIXEL_CURRENCY,
+      num_items: itemCount,
+      value: subtotal,
+    })
+  }, [cartIsEmpty, itemCount, subtotal])
 
   // Prefill a default address for signed-in shoppers.
   useEffect(() => {
@@ -242,6 +299,7 @@ export const CheckoutPage: React.FC = () => {
           userId: user?.id || null,
           billingAddress,
           shippingAddress: billingAddressSameAsShipping ? billingAddress : shippingAddress,
+          promoCode: promo?.code,
         }),
       })
 
@@ -250,6 +308,20 @@ export const CheckoutPage: React.FC = () => {
       if (!response.ok) {
         throw new Error(data.error || 'Impossible de valider la commande.')
       }
+
+      // Fired only after the server confirmed the order. The event id lets a
+      // future Conversions API send of the same order be deduplicated by Meta.
+      trackPixel(
+        'Purchase',
+        {
+          content_ids: data.productIds,
+          content_type: 'product',
+          currency: PIXEL_CURRENCY,
+          num_items: data.itemCount,
+          value: data.total,
+        },
+        `order-${data.orderId}`,
+      )
 
       clearCart()
       setOrderPlaced(true)
@@ -282,6 +354,7 @@ export const CheckoutPage: React.FC = () => {
     shippingAddress,
     billingAddressSameAsShipping,
     clearCart,
+    promo?.code,
     router,
   ])
 
@@ -563,7 +636,7 @@ export const CheckoutPage: React.FC = () => {
               {summaryLabel}
             </span>
             <span className="flex items-center gap-2">
-              <Price amount={subtotal} className="font-semibold" />
+              <Price amount={total} className="font-semibold" />
               <ChevronDown
                 className={cn(
                   'h-4 w-4 text-muted transition-transform',
@@ -573,14 +646,14 @@ export const CheckoutPage: React.FC = () => {
             </span>
           </summary>
           <div className="border-t border-border p-4">
-            <OrderSummaryContent cart={cart} />
+            <OrderSummaryContent cart={cart} promo={promo} promoField={promoField} />
           </div>
         </details>
 
         {/* ---------------- summary: desktop (sticky) ---------------- */}
         <aside className="surface surface-pad hidden lg:order-2 lg:sticky lg:top-24 lg:block lg:self-start">
           <h2 className="mb-5 font-serif text-xl font-medium text-foreground">Votre commande</h2>
-          <OrderSummaryContent cart={cart} />
+          <OrderSummaryContent cart={cart} promo={promo} promoField={promoField} />
         </aside>
       </div>
 
@@ -589,7 +662,7 @@ export const CheckoutPage: React.FC = () => {
         <div className="container flex items-center gap-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">Total</p>
-            <Price amount={subtotal} className="text-lg font-semibold" />
+            <Price amount={total} className="text-lg font-semibold" />
           </div>
           <Button
             className="shrink-0"

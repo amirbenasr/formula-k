@@ -1,12 +1,13 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
+import { PIXEL_CURRENCY, trackPixel } from '@/lib/metaPixel'
 import type { Product, Variant } from '@/payload-types'
 
 import { useCart } from '@payloadcms/plugin-ecommerce/client/react'
 import { Minus, Plus } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 type Props = {
@@ -26,6 +27,16 @@ export function BuyPanel({ product }: Props) {
   const searchParams = useSearchParams()
   const [quantity, setQuantity] = useState(1)
   const [pending, setPending] = useState(false)
+
+  useEffect(() => {
+    trackPixel('ViewContent', {
+      content_ids: [String(product.id)],
+      content_name: product.title,
+      content_type: 'product',
+      currency: PIXEL_CURRENCY,
+      value: product.priceInUSD ?? 0,
+    })
+  }, [product.id, product.title, product.priceInUSD])
 
   const variants = product.variants?.docs || NO_VARIANTS
 
@@ -68,6 +79,13 @@ export function BuyPanel({ product }: Props) {
 
       try {
         await addItem({ product: product.id, variant: selectedVariant?.id ?? undefined }, quantity)
+        trackPixel('AddToCart', {
+          content_ids: [String(product.id)],
+          content_name: product.title,
+          content_type: 'product',
+          currency: PIXEL_CURRENCY,
+          value: (selectedVariant?.priceInUSD ?? product.priceInUSD ?? 0) * quantity,
+        })
         toast.success('Ajouté au panier', {
           description: quantity > 1 ? `${quantity} × ${product.title}` : product.title,
         })
@@ -85,6 +103,7 @@ export function BuyPanel({ product }: Props) {
       needsVariantChoice,
       pending,
       product.id,
+      product.priceInUSD,
       product.title,
       quantity,
       selectedVariant,

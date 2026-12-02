@@ -32,6 +32,7 @@ export default async function ShopPage({ searchParams }: Props) {
   const searchValue = first(params.q)
   const sort = first(params.sort)
   const category = first(params.category)
+  const showSoldOut = first(params.stock) === 'all'
 
   const requestedPage = Number.parseInt(first(params.page) ?? '1', 10)
   const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1
@@ -57,48 +58,49 @@ export default async function ShopPage({ searchParams }: Props) {
       createdAt: true,
     },
     ...(sort ? { sort } : { sort: 'title' }),
-    ...(searchValue || category
-      ? {
-          where: {
-            and: [
+    where: {
+      and: [
+        {
+          _status: {
+            equals: 'published',
+          },
+        },
+        // Browsing shows only what can be bought; a search still finds sold-out
+        // products so someone looking for one sees it exists (and can come back).
+        ...(searchValue || showSoldOut
+          ? []
+          : [{ or: [{ inventory: { greater_than: 0 } }, { enableVariants: { equals: true } }] }]),
+        ...(searchValue
+          ? [
               {
-                _status: {
-                  equals: 'published',
+                // `description` is richText (jsonb): `like` on it is invalid
+                // SQL on Postgres and made every search fail silently.
+                or: [
+                  {
+                    title: {
+                      like: searchValue,
+                    },
+                  },
+                  {
+                    'brand.title': {
+                      like: searchValue,
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
+        ...(category
+          ? [
+              {
+                categories: {
+                  contains: category,
                 },
               },
-              ...(searchValue
-                ? [
-                    {
-                      // `description` is richText (jsonb): `like` on it is invalid
-                      // SQL on Postgres and made every search fail silently.
-                      or: [
-                        {
-                          title: {
-                            like: searchValue,
-                          },
-                        },
-                        {
-                          'brand.title': {
-                            like: searchValue,
-                          },
-                        },
-                      ],
-                    },
-                  ]
-                : []),
-              ...(category
-                ? [
-                    {
-                      categories: {
-                        contains: category,
-                      },
-                    },
-                  ]
-                : []),
-            ],
-          },
-        }
-      : {}),
+            ]
+          : []),
+      ],
+    },
   })
 
   let docs = products.docs as ProductCardProduct[]

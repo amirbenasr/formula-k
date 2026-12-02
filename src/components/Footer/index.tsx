@@ -1,9 +1,8 @@
 import type { Footer } from '@/payload-types'
 
 import { FooterMenu } from '@/components/Footer/menu'
+import { NewsletterForm } from '@/components/Footer/NewsletterForm'
 import { LogoIcon } from '@/components/icons/logo'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { PaletteSelector } from '@/providers/Palette/PaletteSelector'
 import { ThemeSelector } from '@/providers/Theme/ThemeSelector'
 import { getCachedGlobal } from '@/utilities/getGlobals'
@@ -12,6 +11,27 @@ import Link from 'next/link'
 import React, { Suspense } from 'react'
 
 const { COMPANY_NAME, SITE_NAME, SMTP_FROM_ADDRESS } = process.env
+
+/**
+ * WhatsApp, international format without "+". NEXT_PUBLIC_WHATSAPP_NUMBER
+ * overrides the default; an empty value hides the link.
+ */
+const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '21654041337').replace(
+  /\D/g,
+  '',
+)
+
+const socialLinks = [
+  { href: 'https://www.instagram.com/formula.k.tn/', label: 'Instagram', Icon: Instagram },
+  {
+    href: 'https://www.facebook.com/profile.php?id=61587577016765',
+    label: 'Facebook',
+    Icon: Facebook,
+  },
+  ...(WHATSAPP_NUMBER
+    ? [{ href: `https://wa.me/${WHATSAPP_NUMBER}`, label: 'WhatsApp', Icon: MessageCircle }]
+    : []),
+]
 
 /**
  * Only link to routes that exist. The template shipped links to /contact, /faq,
@@ -64,18 +84,7 @@ export async function Footer() {
             <p className="mb-6 text-sm text-muted">
               Nouveautés, offres exclusives et conseils routine — une fois par semaine.
             </p>
-            <form className="mx-auto flex w-full max-w-md flex-col gap-3 sm:flex-row">
-              <Input
-                aria-label="Votre adresse e-mail"
-                className="flex-1 rounded-full bg-background px-5"
-                name="email"
-                placeholder="Votre adresse e-mail"
-                type="email"
-              />
-              <Button className="w-full whitespace-nowrap sm:w-auto" type="submit">
-                Je m’inscris
-              </Button>
-            </form>
+            <NewsletterForm />
           </div>
         </div>
       </div>
@@ -179,11 +188,7 @@ export async function Footer() {
         <div className="container flex flex-col gap-5 py-6">
           <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
             <div className="flex flex-wrap items-center justify-center gap-1 sm:justify-start">
-              {[
-                { href: 'https://instagram.com', label: 'Instagram', Icon: Instagram },
-                { href: 'https://facebook.com', label: 'Facebook', Icon: Facebook },
-                { href: 'https://wa.me/21600000000', label: 'WhatsApp', Icon: MessageCircle },
-              ].map(({ href, label, Icon }) => (
+              {socialLinks.map(({ href, label, Icon }) => (
                 <a
                   aria-label={label}
                   className="rounded-full p-2.5 text-muted transition-colors hover:bg-card hover:text-primary-ink"

@@ -50,3 +50,6 @@ public/media
 
 # Local scratch space (seed image cache, verification artifacts)
 .tmp/
+
+# Marketing context for Claude skills (business-private; repo is public)
+.agents/

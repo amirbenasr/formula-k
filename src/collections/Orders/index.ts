@@ -39,9 +39,33 @@ export const describeStatusField = (fields: Field[]): Field[] =>
  *
  * See ./inventory.ts for the behaviour and why it is idempotent.
  */
+/** What a promo code did to this order, so packing and accounting see it. */
+const promoFields: Field[] = [
+  {
+    name: 'promoCode',
+    type: 'text',
+    admin: { position: 'sidebar', readOnly: true },
+    index: true,
+  },
+  {
+    name: 'promoReward',
+    type: 'text',
+    admin: {
+      description: 'e.g. "-10%" or "Masque offert" — add the gift to the parcel.',
+      position: 'sidebar',
+      readOnly: true,
+    },
+  },
+  {
+    name: 'promoDiscount',
+    type: 'number',
+    admin: { description: 'Dinars taken off the amount.', position: 'sidebar', readOnly: true },
+  },
+]
+
 export const OrdersCollection: CollectionOverride = ({ defaultCollection }) => ({
   ...defaultCollection,
-  fields: describeStatusField(defaultCollection.fields),
+  fields: [...describeStatusField(defaultCollection.fields), ...promoFields],
   hooks: {
     ...defaultCollection.hooks,
     afterChange: [...(defaultCollection.hooks?.afterChange ?? []), syncInventoryWithOrderStatus],

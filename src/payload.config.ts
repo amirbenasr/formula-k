@@ -19,6 +19,8 @@ import { AiConversations } from '@/collections/AiConversations'
 import { Brands } from '@/collections/Brands'
 import { Categories } from '@/collections/Categories'
 import { CompetitorPrices } from '@/collections/CompetitorPrices'
+import { PromoCodes } from '@/collections/PromoCodes'
+import { Subscribers } from '@/collections/Subscribers'
 import { Media } from '@/collections/Media'
 import { Pages } from '@/collections/Pages'
 import { Users } from '@/collections/Users'
@@ -88,6 +90,8 @@ export default buildConfig({
     AiActionLog,
     AiConversations,
     CompetitorPrices,
+    Subscribers,
+    PromoCodes,
   ],
   db: postgresAdapter({
     pool: {

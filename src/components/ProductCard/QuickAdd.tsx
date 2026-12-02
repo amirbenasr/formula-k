@@ -5,6 +5,7 @@ import { Check, Loader2, Plus, X } from 'lucide-react'
 import React, { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 
+import { PIXEL_CURRENCY, trackPixel } from '@/lib/metaPixel'
 import { cn } from '@/utilities/cn'
 
 type Props = {
@@ -40,6 +41,12 @@ export function QuickAdd({ productId, title, requiresVariant, soldOut, className
 
       try {
         await addItem({ product: productId })
+        trackPixel('AddToCart', {
+          content_ids: [String(productId)],
+          content_name: title,
+          content_type: 'product',
+          currency: PIXEL_CURRENCY,
+        })
         setJustAdded(true)
         toast.success('Ajouté au panier', { description: title })
         window.dispatchEvent(new CustomEvent('fk:open-cart'))

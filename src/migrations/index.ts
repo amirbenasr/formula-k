@@ -5,6 +5,8 @@ import * as migration_20261001_095758_add_media_object_key from './20261001_0957
 import * as migration_20261002_082431_competitor_prices from './20261002_082431_competitor_prices';
 import * as migration_20261021_104936_add_media_provenance from './20261021_104936_add_media_provenance';
 import * as migration_20261021_171502_add_ai_conversations from './20261021_171502_add_ai_conversations';
+import * as migration_20261202_194124_add_subscribers from './20261202_194124_add_subscribers';
+import * as migration_20261202_203512_add_promo_codes from './20261202_203512_add_promo_codes';
 
 export const migrations = [
   {
@@ -40,6 +42,16 @@ export const migrations = [
   {
     up: migration_20261021_171502_add_ai_conversations.up,
     down: migration_20261021_171502_add_ai_conversations.down,
-    name: '20261021_171502_add_ai_conversations'
+    name: '20261021_171502_add_ai_conversations',
+  },
+  {
+    up: migration_20261202_194124_add_subscribers.up,
+    down: migration_20261202_194124_add_subscribers.down,
+    name: '20261202_194124_add_subscribers',
+  },
+  {
+    up: migration_20261202_203512_add_promo_codes.up,
+    down: migration_20261202_203512_add_promo_codes.down,
+    name: '20261202_203512_add_promo_codes'
   },
 ];
