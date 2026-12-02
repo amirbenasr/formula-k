@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 
 import { AdminBar } from '@/components/AdminBar'
@@ -28,6 +29,16 @@ const cormorant = Cormorant_Garamond({
   variable: '--font-cormorant',
   weight: ['400', '500', '600', '700'],
 })
+
+/**
+ * Google Search Console ownership check (URL-prefix property, "HTML tag" method).
+ * Set GOOGLE_SITE_VERIFICATION to the tag's `content` value; unset = no tag.
+ */
+export const metadata: Metadata = {
+  verification: process.env.GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+    : undefined,
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { isEnabled: isDraft } = await draftMode()
