@@ -1,4 +1,6 @@
 'use client'
+
+import { normalizeTunisianPhone } from '@/lib/promo/tagAndGlow'
 import React, { useCallback } from 'react'
 import { useForm } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
@@ -134,7 +136,12 @@ export const AddressForm: React.FC<Props> = ({
             inputMode="tel"
             placeholder="+216 __ ___ ___"
             type="tel"
-            {...register('phone')}
+            {...register('phone', {
+              required: 'Le téléphone est obligatoire pour la livraison.',
+              validate: (value) =>
+                normalizeTunisianPhone(value) !== null ||
+                'Numéro tunisien à 8 chiffres, ex. 22 123 456.',
+            })}
           />
           {errors.phone ? <FormError message={errors.phone.message} /> : null}
         </FormItem>

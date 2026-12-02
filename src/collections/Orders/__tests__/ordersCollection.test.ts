@@ -40,11 +40,12 @@ describe('OrdersCollection', () => {
     expect(hooks[1]).toBeTypeOf('function')
   })
 
-  it('leaves the rest of the collection alone', async () => {
+  it('keeps the plugin fields and appends only the promo fields', async () => {
     const collection = await OrdersCollection({ defaultCollection: defaultCollection() })
+    const names = (collection.fields as { name?: string }[]).map((field) => field.name)
 
     expect(collection.slug).toBe('orders')
-    expect(collection.fields).toHaveLength(2)
+    expect(names).toEqual(['items', 'status', 'promoCode', 'promoReward', 'promoDiscount'])
   })
 
   it('warns on the status field without losing its own admin options', async () => {

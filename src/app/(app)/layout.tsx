@@ -4,6 +4,7 @@ import { AdminBar } from '@/components/AdminBar'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
+import { MetaPixel } from '@/components/MetaPixel'
 import { Providers } from '@/providers'
 import { InitPalette } from '@/providers/Palette/InitPalette'
 import type { Palette } from '@/providers/Palette/types'
@@ -63,6 +64,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <main className="flex-1">{children}</main>
           <Footer />
         </Providers>
+        {/* useSearchParams needs a Suspense boundary to keep pages static */}
+        <React.Suspense fallback={null}>
+          <MetaPixel />
+        </React.Suspense>
       </body>
     </html>
   )
