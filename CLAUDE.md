@@ -90,4 +90,5 @@ Required for full functionality: `DATABASE_URL` (Postgres, SSL enforced), `PAYLO
 ## See also
 
 - `AGENTS.md` — full Payload CMS development rulebook (security, hooks, access, components). Read it before editing collections or hooks.
+- `docs/staging.md` — staging at dev.formula-k.tn (branch `staging`, Neon branch `staging`): setup, daily use, reset.
 - `README.md` — upstream Payload ecommerce template docs.
