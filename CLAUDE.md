@@ -77,7 +77,8 @@ src/
 
 - TypeScript strict; path alias `@/*` → `src/*`.
 - After editing collections/globals/fields: run `pnpm generate:types`. After editing admin components or their paths: run `pnpm generate:importmap`.
-- Merging to `main` deploys staging, not production. Production changes only through a published GitHub Release (`.github/workflows/release.yml`); never push to `production` by hand.
+- PR titles are conventional commits (`feat:`, `fix:`, `chore:`…): PRs are squash-merged and release-please builds the changelog and version from them.
+- Merging to `main` deploys staging, not production. Production changes only through a published GitHub Release, normally by merging the release-please PR (`.github/workflows/release.yml`); never push to `production` by hand.
 - After editing collections/globals/fields you MUST also run `pnpm db:migrate:create <name>` and commit the generated files. Migrations — not the dev schema push — are the source of truth; CI fails a PR that changes the schema without one. See `docs/migrations.md`.
 - Access control lives in `src/access/`; reuse these helpers instead of inlining.
 - Follow the security rules in `AGENTS.md` (local API `overrideAccess: false` when passing `user`, always forward `req` in nested ops inside hooks, guard hook recursion with `context` flags).
