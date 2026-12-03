@@ -1,0 +1,114 @@
+name: Release
+
+# Publishing a GitHub Release ships its commit to production (formula-k.tn):
+#
+#   1. check   — the release must point at a commit of main, the code tested on
+#                dev.formula-k.tn.
+#   2. migrate — applies pending migrations to the production database.
+#   3. deploy  — fast-forwards the `production` branch to that commit. Vercel's
+#                production branch is `production`, so the push builds and serves
+#                formula-k.tn.
+#
+# Drafts do nothing; only publishing does. To roll back, use Vercel's Instant
+# Rollback: `production` only moves forward, so releasing an older commit fails.
+
+on:
+  release:
+    types: [published]
+
+# One release at a time, and never cancel one half-way through a migration.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Release commit is on main
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+
+      - id: sha
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::Release ${{ github.event.release.tag_name }} points at $sha, which is not on main. Create releases from main."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor origin/production "$sha"; then
+            echo "::error::$sha is older than what production runs (origin/production). To go back, use Vercel's Instant Rollback."
+            exit 1
+          fi
+          echo "Releasing $sha"
+
+  migrate:
+    name: Migrate the production database
+    needs: check
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          cache: pnpm
+          node-version: 22
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Fail fast if DATABASE_URL is not configured
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::The DATABASE_URL secret is not set. Add it in Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - name: Show what will run
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DB_SSL: ${{ vars.DB_SSL || 'true' }}
+          PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
+        run: pnpm db:migrate:status
+
+      - name: Apply migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Managed Postgres (Neon) needs TLS. Set a repository variable
+          # DB_SSL=false only for a local/self-hosted database.
+          DB_SSL: ${{ vars.DB_SSL || 'true' }}
+          PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
+          NODE_OPTIONS: --no-deprecation --dns-result-order=ipv4first
+        run: pnpm db:migrate
+
+  deploy:
+    name: Deploy to production
+    needs: [check, migrate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          fetch-depth: 0
+
+      # A plain push, never --force: it only succeeds as a fast-forward.
+      - name: Move production to the release commit
+        run: git push origin "${{ needs.check.outputs.sha }}:refs/heads/production"
+
+      - name: Summary
+        run: |
+          echo "### ${{ github.event.release.tag_name }} → production" >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit \`${{ needs.check.outputs.sha }}\` pushed to \`production\`. Vercel is building formula-k.tn: https://vercel.com/amirbenasrs-projects/formula-k/deployments" >> "$GITHUB_STEP_SUMMARY"
