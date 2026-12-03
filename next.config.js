@@ -26,6 +26,11 @@ const mediaHostPatterns = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Lets client code tell Vercel's Production deployment from staging and previews
+  // (see src/lib/metaPixel.ts). Empty outside Vercel.
+  env: {
+    NEXT_PUBLIC_VERCEL_ENV: process.env.VERCEL_ENV ?? '',
+  },
   images: {
     remotePatterns: [
       ...[NEXT_PUBLIC_SERVER_URL /* 'https://example.com' */].map((item) => {

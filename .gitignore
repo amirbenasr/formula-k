@@ -53,3 +53,4 @@ public/media
 
 # Marketing context for Claude skills (business-private; repo is public)
 .agents/
+.neon

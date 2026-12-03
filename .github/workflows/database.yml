@@ -15,7 +15,7 @@ name: Database
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   pull_request:
     branches: [main]
   # Allows a manual run from the Actions tab to apply migrations on demand.
@@ -78,8 +78,9 @@ jobs:
 
   migrate:
     name: Apply migrations
-    # Only on main. A PR must never be able to write to the production database.
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    # Only on main. A PR must never be able to write to the production database,
+    # and neither can a push to (or a manual run from) any other branch.
+    if: github.ref_name == 'main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
 
     # A GitHub Environment gives you a record of what ran, and optional required
@@ -123,5 +124,50 @@ jobs:
           PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
           # node-postgres prefers IPv6 for localhost, which fails in Actions
           # containers where only IPv4 is bound.
+          NODE_OPTIONS: --no-deprecation --dns-result-order=ipv4first
+        run: pnpm db:migrate
+
+  migrate-staging:
+    name: Apply migrations (staging)
+    # The staging branch deploys to dev.formula-k.tn, whose database is the Neon
+    # branch "staging". Its URL lives in a secret of its own name, never
+    # DATABASE_URL, so a missing staging secret can't fall back to production.
+    if: github.ref_name == 'staging' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: staging
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          cache: pnpm
+          node-version: 22
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Fail fast if STAGING_DATABASE_URL is not configured
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::The STAGING_DATABASE_URL secret is not set. Add it to the 'staging' environment (Settings → Environments → staging)."
+            exit 1
+          fi
+
+      - name: Show what will run
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          DB_SSL: 'true'
+          PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
+        run: pnpm db:migrate:status
+
+      - name: Apply migrations
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          DB_SSL: 'true'
+          PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
           NODE_OPTIONS: --no-deprecation --dns-result-order=ipv4first
         run: pnpm db:migrate
