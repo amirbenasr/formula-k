@@ -14,15 +14,20 @@ Staging is where we test and break things. Production stays clean.
 
 ## Daily use
 
-```bash
-git switch staging
-git merge my-feature-branch      # or cherry-pick what you want to try
-git push                         # Vercel deploys dev.formula-k.tn, the Action migrates the staging DB
-```
+Every change goes through staging first:
 
-When it works on staging, open the PR from the feature branch to `main` as usual.
-`staging` is disposable: force-reset it to `main` whenever it drifts
-(`git switch staging && git reset --hard origin/main && git push --force`).
+1. Branch from `staging`, open the PR **into `staging`**. CI verifies migrations.
+2. Merge it. Vercel deploys dev.formula-k.tn and `migrate-staging` migrates the
+   staging database. Test there.
+3. **Release**: open a PR from `staging` into `main` and merge it with a **merge
+   commit** (never squash or rebase: `staging` would drift from `main` and every
+   later release would show old commits again). The merge deploys production and
+   `migrate` migrates the production database.
+
+`staging` holds work that is not released yet, so never force-reset it.
+
+**Hotfix**: branch from `main`, PR into `main`, then merge `main` back into
+`staging` (`git switch staging && git pull && git merge origin/main && git push`).
 
 ## Reset the staging data
 
@@ -65,4 +70,8 @@ phones and emails. Treat it as production data: don't share the admin login.
 5. Push the `staging` branch.
 
 Branch-scoped Preview variables override the all-branches Preview values of the
-same name, so production's own variables don't need to change for staging to work.
+same name. `DATABASE_URL` for all Preview deployments also points at the staging
+database (the Neon integration is connected to Production only), so PR previews
+never touch production data.
+
+dev.formula-k.tn is behind Vercel Authentication: sign in to Vercel to open it.

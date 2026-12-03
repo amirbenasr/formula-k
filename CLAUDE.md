@@ -77,6 +77,7 @@ src/
 
 - TypeScript strict; path alias `@/*` → `src/*`.
 - After editing collections/globals/fields: run `pnpm generate:types`. After editing admin components or their paths: run `pnpm generate:importmap`.
+- Branch from `staging` and open PRs into `staging`, not `main`. `main` only receives release PRs from `staging` (merge commit) and hotfixes. See `docs/staging.md`.
 - After editing collections/globals/fields you MUST also run `pnpm db:migrate:create <name>` and commit the generated files. Migrations — not the dev schema push — are the source of truth; CI fails a PR that changes the schema without one. See `docs/migrations.md`.
 - Access control lives in `src/access/`; reuse these helpers instead of inlining.
 - Follow the security rules in `AGENTS.md` (local API `overrideAccess: false` when passing `user`, always forward `req` in nested ops inside hooks, guard hook recursion with `context` flags).
@@ -90,5 +91,5 @@ Required for full functionality: `DATABASE_URL` (Postgres, SSL enforced), `PAYLO
 ## See also
 
 - `AGENTS.md` — full Payload CMS development rulebook (security, hooks, access, components). Read it before editing collections or hooks.
-- `docs/staging.md` — staging at dev.formula-k.tn (branch `staging`, Neon branch `staging`): setup, daily use, reset.
+- `docs/staging.md` — staging at dev.formula-k.tn (branch `staging`, Neon branch `staging`): setup, PR and release flow, reset.
 - `README.md` — upstream Payload ecommerce template docs.

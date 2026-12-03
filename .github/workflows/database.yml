@@ -2,12 +2,13 @@ name: Database
 
 # Two separate concerns, deliberately split:
 #
-#   verify  — runs on every PR. Proves the migrations still reproduce the schema
-#             and that nobody changed a collection without writing one. Needs no
-#             secrets and touches no real database.
-#   migrate — runs only after a merge to main. Applies pending migrations to the
-#             database in DATABASE_URL. This is the one that needs a secret, and
-#             it is the reason you no longer run SQL by hand.
+#   verify  — runs on every PR into staging or main. Proves the migrations still
+#             reproduce the schema and that nobody changed a collection without
+#             writing one. Needs no secrets and touches no real database.
+#   migrate — runs only after a merge to main (migrate-staging: to staging).
+#             Applies pending migrations to that branch's database. This is the
+#             one that needs a secret, and it is the reason you no longer run SQL
+#             by hand.
 #
 # The migrate job is intentionally its own workflow (not a Vercel build step):
 # a build hook that mutates production data is hard to review, hard to re-run,
@@ -17,7 +18,7 @@ on:
   push:
     branches: [main, staging]
   pull_request:
-    branches: [main]
+    branches: [main, staging]
   # Allows a manual run from the Actions tab to apply migrations on demand.
   workflow_dispatch:
 
