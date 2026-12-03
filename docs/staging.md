@@ -1,28 +1,44 @@
-# Staging: dev.formula-k.tn
+# Staging and releases
 
-Staging is where we test and break things. Production stays clean.
+`main` is staging. Production only changes when a GitHub Release is published.
 
-| | Production | Staging |
+| | Staging | Production |
 | --- | --- | --- |
-| URL | www.formula-k.tn | dev.formula-k.tn |
-| Git branch | `main` | `staging` |
-| Vercel environment | Production | Preview, git branch `staging` |
-| Neon branch | `main` (production) | `staging`, a copy of production |
-| Migrations | GitHub Action `migrate` on push to `main` | GitHub Action `migrate-staging` on push to `staging` |
-| Meta Pixel | on | off (`src/lib/metaPixel.ts` enables it only on Vercel Production) |
-| Search engines | indexed | blocked (`robots.ts` returns `Disallow: /` on preview) |
+| URL | dev.formula-k.tn (behind Vercel login) | www.formula-k.tn |
+| Git branch | `main` | `production` (moved only by the Release workflow) |
+| Vercel environment | Preview, git branch `main` | Production (Vercel's production branch is `production`) |
+| Neon branch | `staging`, a copy of production | `main` |
+| Migrations | `migrate-staging` in `database.yml`, on every merge to `main` | `release.yml`, when a release is published |
+| Meta Pixel | off | on (`src/lib/metaPixel.ts` enables it only on Vercel Production) |
+| Search engines | blocked (`robots.ts` returns `Disallow: /` on preview) | indexed |
 
-## Daily use
+## Day to day
 
-```bash
-git switch staging
-git merge my-feature-branch      # or cherry-pick what you want to try
-git push                         # Vercel deploys dev.formula-k.tn, the Action migrates the staging DB
-```
+1. Branch from `main`, open a PR into `main`. CI verifies migrations; Vercel
+   builds a PR preview (on the staging database).
+2. Merge. Vercel deploys dev.formula-k.tn and `migrate-staging` migrates the
+   staging database. Test there.
 
-When it works on staging, open the PR from the feature branch to `main` as usual.
-`staging` is disposable: force-reset it to `main` whenever it drifts
-(`git switch staging && git reset --hard origin/main && git push --force`).
+## Release
+
+1. GitHub → **Releases → Draft a new release**.
+2. **Choose a tag**: type a new one (e.g. `v2026.12.15`), target **`main`**.
+   Generate release notes if you like.
+3. **Publish release**. The Release workflow (Actions tab):
+   - checks the commit is on `main` and newer than what production runs,
+   - migrates the production database,
+   - fast-forwards `production` to that commit, and Vercel deploys formula-k.tn.
+
+Drafts do nothing. If `main` holds something that must not ship yet, revert it
+on `main` first (or release an earlier commit of `main` that is still newer than
+production).
+
+**Rollback**: Vercel → Deployments → the previous production deployment →
+**Instant Rollback**. Releasing an older commit fails on purpose: `production`
+only moves forward. Migrations are not rolled back, so keep schema changes
+backward compatible (add columns before using them, drop them a release later).
+
+**Hotfix**: PR into `main`, check on dev.formula-k.tn, publish a release.
 
 ## Reset the staging data
 
@@ -32,9 +48,9 @@ everything done on staging and start again from today's production data:
 - Neon console → Branches → `staging` → **Reset from parent**, or
 - `npx neonctl branches reset staging --parent --project-id <NEON_PROJECT_ID>`
 
-The connection string does not change, so nothing in Vercel or GitHub needs updating.
-After a reset, re-run the `migrate-staging` job (Actions → Database → Run workflow on
-`staging`) if `staging` carries migrations that `main` does not have yet.
+The connection string does not change, so nothing in Vercel or GitHub needs
+updating. After a reset, re-run `migrate-staging` (Actions → Database → Run
+workflow on `main`): `main` usually carries migrations production doesn't have yet.
 
 ## What staging shares with production
 
@@ -48,21 +64,22 @@ phones and emails. Treat it as production data: don't share the admin login.
   reset, order mail) reaches the real address in the copied data.
 - **PAYLOAD_SECRET**: shared, so the copied users can log in to staging.
 
-## One-time setup (done once, kept here for reference)
+## Setup (done once, kept for reference)
 
-1. **Neon**: create branch `staging` from the production branch. Copy its pooled
-   connection string.
-2. **GitHub**: create the environment `staging` and add the secret
-   `STAGING_DATABASE_URL` (the string from step 1) to it.
-3. **Vercel → Settings → Environment Variables**, Preview, git branch `staging`:
-   - `DATABASE_URL` = the string from step 1
-   - `NEXT_PUBLIC_SERVER_URL` and `PAYLOAD_PUBLIC_SERVER_URL` = `https://dev.formula-k.tn`
-   - `GLOW_PREVIEW_PHONES` = the testers' numbers
-   - `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` = a Cloudflare R2 token with
-     **Object Read only** on the bucket
-4. **Vercel → Settings → Domains**: add `dev.formula-k.tn`, assign it to the git
-   branch `staging`. At OVH, add the CNAME record Vercel shows (`dev` → `cname.vercel-dns.com.`).
-5. Push the `staging` branch.
-
-Branch-scoped Preview variables override the all-branches Preview values of the
-same name, so production's own variables don't need to change for staging to work.
+- **Neon**: branch `staging` from the production branch. The Vercel Neon
+  integration is connected to **Production only**.
+- **GitHub**: environment `staging` with secret `STAGING_DATABASE_URL` (pooled
+  URL of the Neon `staging` branch). Repository secrets `DATABASE_URL` and
+  `PAYLOAD_SECRET` serve the Release workflow.
+- **Vercel → Settings → Git**: Production Branch = `production`.
+- **Vercel → Environment Variables, Preview** (all branches): `DATABASE_URL` =
+  the staging URL, so PR previews never touch production data.
+- **Vercel → Environment Variables, Preview, git branch `main`**:
+  `NEXT_PUBLIC_SERVER_URL` and `PAYLOAD_PUBLIC_SERVER_URL` =
+  `https://dev.formula-k.tn`, `GLOW_PREVIEW_PHONES` = the testers' numbers,
+  `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` = a Cloudflare R2 token with
+  **Object Read only**. Branch-scoped values override the all-branches ones.
+- **Vercel → Domains**: `dev.formula-k.tn` assigned to git branch `main`; OVH
+  CNAME `dev` → the value Vercel shows.
+- **GitHub rulesets**: `main` requires a PR; `production` blocks force pushes
+  and deletions.

@@ -2,23 +2,25 @@ name: Database
 
 # Two separate concerns, deliberately split:
 #
-#   verify  — runs on every PR. Proves the migrations still reproduce the schema
-#             and that nobody changed a collection without writing one. Needs no
-#             secrets and touches no real database.
-#   migrate — runs only after a merge to main. Applies pending migrations to the
-#             database in DATABASE_URL. This is the one that needs a secret, and
-#             it is the reason you no longer run SQL by hand.
+#   verify          — runs on every PR. Proves the migrations still reproduce the
+#                     schema and that nobody changed a collection without writing
+#                     one. Needs no secrets and touches no real database.
+#   migrate-staging — runs after every merge to main. main is what
+#                     dev.formula-k.tn serves, so this migrates the staging
+#                     database (Neon branch "staging").
 #
-# The migrate job is intentionally its own workflow (not a Vercel build step):
-# a build hook that mutates production data is hard to review, hard to re-run,
-# and fires on preview deploys too.
+# The production database is migrated by release.yml, when a GitHub Release is
+# published, right before production is deployed. See docs/staging.md.
+#
+# Migrations run here, not in a Vercel build step: a build hook that mutates data
+# is hard to review, hard to re-run, and fires on every preview deploy too.
 
 on:
   push:
-    branches: [main, staging]
+    branches: [main]
   pull_request:
     branches: [main]
-  # Allows a manual run from the Actions tab to apply migrations on demand.
+  # Allows a manual run from the Actions tab to migrate staging on demand.
   workflow_dispatch:
 
 # Never let two migration runs overlap: two `payload migrate` processes racing on
@@ -76,63 +78,12 @@ jobs:
           # would only be noise, so normalise it away.
           git checkout -- src/migrations/index.ts 2>/dev/null || true
 
-  migrate:
-    name: Apply migrations
-    # Only on main. A PR must never be able to write to the production database,
-    # and neither can a push to (or a manual run from) any other branch.
-    if: github.ref_name == 'main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-
-    # A GitHub Environment gives you a record of what ran, and optional required
-    # reviewers, without changing anything else. Create it as "production".
-    environment: production
-
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
-      - uses: actions/setup-node@v4
-        with:
-          cache: pnpm
-          node-version: 22
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Fail fast if DATABASE_URL is not configured
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::error::The DATABASE_URL secret is not set. Add it in Settings → Secrets and variables → Actions, or disable this workflow."
-            exit 1
-          fi
-
-      - name: Show what will run
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DB_SSL: ${{ vars.DB_SSL || 'true' }}
-          PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
-        run: pnpm db:migrate:status
-
-      - name: Apply migrations
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          # Managed Postgres (Neon, Supabase, RDS) needs TLS. Set a repository
-          # variable DB_SSL=false only for a local/self-hosted database.
-          DB_SSL: ${{ vars.DB_SSL || 'true' }}
-          PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
-          # node-postgres prefers IPv6 for localhost, which fails in Actions
-          # containers where only IPv4 is bound.
-          NODE_OPTIONS: --no-deprecation --dns-result-order=ipv4first
-        run: pnpm db:migrate
-
   migrate-staging:
     name: Apply migrations (staging)
-    # The staging branch deploys to dev.formula-k.tn, whose database is the Neon
-    # branch "staging". Its URL lives in a secret of its own name, never
-    # DATABASE_URL, so a missing staging secret can't fall back to production.
-    if: github.ref_name == 'staging' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    # main deploys to dev.formula-k.tn, whose database is the Neon branch
+    # "staging". Its URL lives in a secret of its own name, never DATABASE_URL,
+    # so a missing staging secret can't fall back to production.
+    if: github.ref_name == 'main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: staging
 
