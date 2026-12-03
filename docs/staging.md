@@ -21,13 +21,22 @@
 
 ## Release
 
-1. GitHub → **Releases → Draft a new release**.
-2. **Choose a tag**: type a new one (e.g. `v2026.12.15`), target **`main`**.
-   Generate release notes if you like.
-3. **Publish release**. The Release workflow (Actions tab):
+Releases are run by a bot (release-please, acting as the repository's GitHub App):
+
+1. Merge PRs into `main` with **squash**, so the PR title becomes the commit.
+   Titles follow conventional commits: `feat:` (minor version), `fix:` (patch),
+   `feat!:` (major); `chore:`, `docs:`, `ci:` don't trigger a release.
+2. The bot keeps one open PR, **"chore(main): release x.y.z"**: the changelog
+   since the last release and the version bump in `package.json`.
+3. Check dev.formula-k.tn, then merge the release PR. The bot publishes the
+   GitHub Release, which runs the Release workflow (`release.yml`):
    - checks the commit is on `main` and newer than what production runs,
    - migrates the production database,
    - fast-forwards `production` to that commit, and Vercel deploys formula-k.tn.
+
+Merging the release PR ships everything on `main` at that moment: test on dev
+first. A release published by hand (Releases → Draft a new release, target
+`main`) goes through the same workflow.
 
 Drafts do nothing. If `main` holds something that must not ship yet, revert it
 on `main` first (or release an earlier commit of `main` that is still newer than
@@ -81,5 +90,10 @@ phones and emails. Treat it as production data: don't share the admin login.
   **Object Read only**. Branch-scoped values override the all-branches ones.
 - **Vercel → Domains**: `dev.formula-k.tn` assigned to git branch `main`; OVH
   CNAME `dev` → the value Vercel shows.
-- **GitHub rulesets**: `main` requires a PR; `production` blocks force pushes
-  and deletions.
+- **GitHub**: squash merging only (title = PR title). Rulesets: `main` requires
+  a PR and the checks `Verify migrations match the schema` and `Vercel`;
+  `production` blocks force pushes and deletions.
+- **Release bot**: a GitHub App installed on this repository (Contents, Pull
+  requests, Issues: read and write). Variable `RELEASE_BOT_APP_ID`, secret
+  `RELEASE_BOT_PRIVATE_KEY`. Config: `release-please-config.json`,
+  `.release-please-manifest.json`.

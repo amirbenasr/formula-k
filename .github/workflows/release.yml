@@ -78,16 +78,15 @@ jobs:
       - name: Show what will run
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DB_SSL: ${{ vars.DB_SSL || 'true' }}
+          DB_SSL: 'true'
           PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
         run: pnpm db:migrate:status
 
       - name: Apply migrations
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          # Managed Postgres (Neon) needs TLS. Set a repository variable
-          # DB_SSL=false only for a local/self-hosted database.
-          DB_SSL: ${{ vars.DB_SSL || 'true' }}
+          # Neon needs TLS.
+          DB_SSL: 'true'
           PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
           NODE_OPTIONS: --no-deprecation --dns-result-order=ipv4first
         run: pnpm db:migrate
