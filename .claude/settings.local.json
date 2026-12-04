@@ -41,5 +41,8 @@
       "Bash(cp \"/home/amir/Downloads/Gemini_Generated_Image_b35i7db35i7db35i-removebg-preview.png\" /home/amir/Desktop/formula-k/public/logo.png)",
       "Bash(pnpm typecheck:*)"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "Neon"
+  ]
 }

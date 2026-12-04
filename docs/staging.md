@@ -24,8 +24,9 @@
 Releases are run by a bot (release-please, acting as the repository's GitHub App):
 
 1. Merge PRs into `main` with **squash**, so the PR title becomes the commit.
-   Titles follow conventional commits: `feat:` (minor version), `fix:` (patch),
-   `feat!:` (major); `chore:`, `docs:`, `ci:` don't trigger a release.
+   Titles follow conventional commits: `feat:` (minor version), `fix:`,
+   `perf:` and `chore:` (patch), `feat!:` (major). `docs:`, `ci:`, `test:`,
+   `refactor:` don't appear in the changelog and don't open a release on their own.
 2. The bot keeps one open PR, **"chore(main): release x.y.z"**: the changelog
    since the last release and the version bump in `package.json`.
 3. Check dev.formula-k.tn, then merge the release PR. The bot publishes the
