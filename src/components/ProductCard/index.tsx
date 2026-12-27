@@ -21,6 +21,8 @@ export type ProductCardProduct = Pick<
   | 'createdAt'
 > & {
   variants?: Product['variants']
+  /** One French line saying what the product does (admin: « Phrase courte »). */
+  tagline?: Product['tagline']
 }
 
 type Props = {
@@ -35,7 +37,8 @@ type Props = {
   className?: string
 }
 
-const LOW_STOCK_THRESHOLD = 4
+/** "Plus que X" on most of a small catalogue stops meaning anything. */
+const LOW_STOCK_THRESHOLD = 2
 const NEW_WINDOW_DAYS = 21
 
 /** One shape, one position — the colour tells the state apart. */
@@ -202,6 +205,12 @@ export function ProductCard({
             {label}
           </h3>
         </Link>
+
+        {product.tagline ? (
+          <p className={cn('line-clamp-2 text-muted', compact ? 'text-[11px]' : 'text-xs')}>
+            {product.tagline}
+          </p>
+        ) : null}
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-1.5">
           <div className="flex flex-col gap-0.5">

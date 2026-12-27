@@ -1,12 +1,13 @@
 import type { Media, Product } from '@/payload-types'
 
 import { RenderBlocks } from '@/blocks/RenderBlocks'
-import { GridTileImage } from '@/components/Grid/tile'
+import { ProductCard, type ProductCardProduct } from '@/components/ProductCard'
+import { productCardSelect } from '@/utilities/storefront'
 import { Gallery } from '@/components/product/Gallery'
 import { ProductDescription } from '@/components/product/ProductDescription'
 import { ProductVideos } from '@/components/product/ProductVideos'
 import configPromise from '@payload-config'
-import { getPayload } from 'payload'
+import { getPayload, type Where } from 'payload'
 import { draftMode } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -106,8 +107,7 @@ export default async function ProductPage({ params }: Args) {
     },
   }
 
-  const relatedProducts =
-    product.relatedProducts?.filter((relatedProduct) => typeof relatedProduct === 'object') ?? []
+  const relatedProducts = await getRelatedProducts(product)
 
   return (
     <React.Fragment>
@@ -145,7 +145,7 @@ export default async function ProductPage({ params }: Args) {
 
       {/* Product Videos Section */}
       {product.videos && product.videos.length > 0 && (
-        <div className="container">
+        <div className="container scroll-mt-24" id="tutoriel">
           <ProductVideos videos={product.videos} productTitle={product.title} />
         </div>
       )}
@@ -154,41 +154,86 @@ export default async function ProductPage({ params }: Args) {
 
       {relatedProducts.length ? (
         <div className="container">
-          <RelatedProducts products={relatedProducts as Product[]} />
+          <RelatedProducts products={relatedProducts} />
         </div>
       ) : (
         <></>
       )}
+
+      {/* Room for the phone-only sticky add-to-cart bar, so it never hides the footer. */}
+      <div aria-hidden className="h-20 lg:hidden" />
     </React.Fragment>
   )
 }
 
-function RelatedProducts({ products }: { products: Product[] }) {
+function RelatedProducts({ products }: { products: ProductCardProduct[] }) {
   if (!products.length) return null
 
   return (
-    <div className="py-8">
-      <h2 className="mb-4 font-serif text-2xl font-medium">Produits similaires</h2>
-      <ul className="flex w-full gap-4 overflow-x-auto pt-1">
-        {products.map((product) => (
-          <li
-            className="aspect-square w-full flex-none min-[475px]:w-1/2 sm:w-1/3 md:w-1/4 lg:w-1/5"
-            key={product.id}
-          >
-            <Link className="relative h-full w-full" href={`/products/${product.slug}`}>
-              <GridTileImage
-                label={{
-                  amount: product.priceInUSD!,
-                  title: product.title,
-                }}
-                media={product.meta?.image as Media}
-              />
-            </Link>
+    <section className="py-8">
+      <h2 className="mb-4 font-serif text-2xl font-medium">Vous aimerez aussi</h2>
+      <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+        {products.map((related) => (
+          <li className="w-[44%] flex-none snap-start sm:w-auto" key={related.id}>
+            <ProductCard
+              imageSizes="(min-width: 1024px) 23vw, (min-width: 640px) 31vw, 44vw"
+              product={related}
+              variant="compact"
+            />
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   )
+}
+
+/**
+ * Products hand-picked in the admin first, then buyable products from the same
+ * categories or brand, so a product page never ends in a dead end.
+ */
+async function getRelatedProducts(product: Product): Promise<ProductCardProduct[]> {
+  const LIMIT = 8
+  const payload = await getPayload({ config: configPromise })
+
+  const picked = (product.relatedProducts ?? [])
+    .map((related) => (typeof related === 'object' ? related.id : related))
+    .filter((id): id is number => typeof id === 'number')
+
+  const categoryIDs = (product.categories ?? [])
+    .map((category) => (typeof category === 'object' && category ? category.id : category))
+    .filter((id): id is number => typeof id === 'number')
+  const brandID = typeof product.brand === 'object' && product.brand ? product.brand.id : product.brand
+
+  const similar: Where[] = [
+    ...(picked.length ? [{ id: { in: picked } }] : []),
+    ...(categoryIDs.length ? [{ categories: { in: categoryIDs } }] : []),
+    ...(brandID ? [{ brand: { equals: brandID } }] : []),
+  ]
+  if (!similar.length) return []
+
+  const { docs } = await payload.find({
+    collection: 'products',
+    draft: false,
+    overrideAccess: false,
+    depth: 1,
+    limit: 30,
+    pagination: false,
+    select: productCardSelect,
+    where: {
+      and: [
+        { _status: { equals: 'published' } },
+        { id: { not_equals: product.id } },
+        { or: [{ inventory: { greater_than: 0 } }, { enableVariants: { equals: true } }] },
+        { or: similar },
+      ],
+    },
+  })
+
+  const rank = (doc: ProductCardProduct) => (picked.includes(doc.id) ? 0 : 1)
+  return (docs as ProductCardProduct[])
+    .filter((doc) => doc.gallery?.length)
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, LIMIT)
 }
 
 const queryProductBySlug = async ({ slug }: { slug: string }) => {

@@ -15,6 +15,7 @@ import { OrdersCollection } from '@/collections/Orders'
 import { ProductsCollection } from '@/collections/Products'
 import { Page, Product } from '@/payload-types'
 import { getServerSideURL } from '@/utilities/getURL'
+import { addressCountries } from '@/lib/tunisia'
 import { tndAdminPricesPlugin } from './tndAdminPrices'
 
 const generateTitle: GenerateTitle<Product | Page> = ({ doc }) => {
@@ -178,6 +179,10 @@ export const plugins: Plugin[] = [
       customerOnlyFieldAccess,
       isAdmin,
       isDocumentOwner,
+    },
+    // Tunisia first; the old codes stay so saved addresses remain valid. See src/lib/tunisia.ts
+    addresses: {
+      supportedCountries: addressCountries,
     },
     customers: {
       slug: 'users',

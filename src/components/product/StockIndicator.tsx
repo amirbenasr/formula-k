@@ -7,6 +7,9 @@ type Props = {
   product: Product
 }
 
+/** Same threshold as the product cards: only real scarcity gets the warning. */
+const LOW_STOCK_THRESHOLD = 2
+
 /** Stable empty array so the fallback below keeps a constant identity. */
 const NO_VARIANTS: (number | Variant)[] = []
 
@@ -48,13 +51,13 @@ export const StockIndicator: React.FC<Props> = ({ product }) => {
 
   return (
     <div className="flex flex-col items-start gap-2 text-sm font-medium">
-      {stockQuantity < 5 && stockQuantity > 0 ? (
+      {stockQuantity <= LOW_STOCK_THRESHOLD && stockQuantity > 0 ? (
         <p className="inline-flex w-fit items-center gap-2 rounded-full bg-error/10 px-3 py-1 text-foreground">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-error" />
           Plus que {stockQuantity} en stock — commandez vite
         </p>
       ) : null}
-      {stockQuantity >= 5 ? (
+      {stockQuantity > LOW_STOCK_THRESHOLD ? (
         <p className="inline-flex w-fit items-center gap-2 rounded-full bg-accent/15 px-3 py-1 text-foreground">
           <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
           En stock, expédié sous 24h

@@ -5,6 +5,10 @@ import { getPayload, type Payload, type Where } from 'payload'
 
 import type { ProductCardProduct } from '@/components/ProductCard'
 
+import { frenchSearchTerms, normalizeForSearch } from './searchTerms'
+
+export { normalizeForSearch }
+
 /**
  * Fields every product tile needs. Keeping `select` tight keeps the homepage fast
  * and avoids shipping whole rich-text documents to the browser.
@@ -19,6 +23,7 @@ export const productCardSelect = {
   enableVariants: true,
   variants: true,
   createdAt: true,
+  tagline: true,
 } as const
 
 /** Only published products are queried; photo presence is checked in memory below
@@ -31,6 +36,11 @@ const publishedAndBuyable: Where = { and: publishedFilter() }
 function hasPhoto(product: { gallery?: Product['gallery'] }): boolean {
   const image = product.gallery?.[0]?.image
   return Boolean(image && typeof image === 'object' && image.url)
+}
+
+/** In stock, or has variants (variant stock is checked on the product page). */
+function isBuyable(product: { inventory?: Product['inventory']; enableVariants?: Product['enableVariants'] }): boolean {
+  return Boolean(product.enableVariants) || (product.inventory ?? 0) > 0
 }
 
 export type CategoryWithPreview = {
@@ -125,8 +135,12 @@ export async function getBestSellers(payload: Payload, limit = 8): Promise<Produ
     },
   })
 
+  // A sold-out product at the top of "Top ventes" sends shoppers to a dead end.
   const byID = new Map(
-    (docs as ProductCardProduct[]).filter(hasPhoto).map((doc) => [String(doc.id), doc]),
+    (docs as ProductCardProduct[])
+      .filter(hasPhoto)
+      .filter(isBuyable)
+      .map((doc) => [String(doc.id), doc]),
   )
 
   // Preserve the sales ranking rather than the query order.
@@ -278,13 +292,6 @@ type SearchIndexItem = {
 
 let searchIndex: { builtAt: number; items: SearchIndexItem[] } | null = null
 
-export function normalizeForSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim()
-}
 
 async function getSearchIndex(payload: Payload): Promise<SearchIndexItem[]> {
   if (searchIndex && Date.now() - searchIndex.builtAt < SEARCH_INDEX_TTL) {
@@ -299,15 +306,21 @@ async function getSearchIndex(payload: Payload): Promise<SearchIndexItem[]> {
     limit: SEARCH_INDEX_MAX,
     pagination: false,
     sort: '-createdAt',
-    select: productCardSelect,
+    select: { ...productCardSelect, searchKeywords: true, categories: true },
     where: publishedAndBuyable,
   })
 
-  const items: SearchIndexItem[] = (docs as ProductCardProduct[]).filter(hasPhoto).map((product) => {
+  type IndexedProduct = ProductCardProduct & Pick<Product, 'searchKeywords' | 'categories'>
+
+  const items: SearchIndexItem[] = (docs as IndexedProduct[]).filter(hasPhoto).map((product) => {
     const brand = product.brand && typeof product.brand === 'object' ? product.brand.title : ''
+    const categories = (product.categories ?? [])
+      .map((category) => (typeof category === 'object' && category ? category.title : ''))
+      .join(' ')
+    const text = `${product.title} ${brand} ${product.tagline ?? ''} ${product.searchKeywords ?? ''} ${categories}`
     return {
       product,
-      haystack: normalizeForSearch(`${product.title} ${brand}`),
+      haystack: normalizeForSearch(`${text} ${frenchSearchTerms(text)}`),
     }
   })
 

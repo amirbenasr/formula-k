@@ -19,8 +19,15 @@ import {
 } from '@payloadcms/richtext-lexical'
 import { DefaultDocumentIDType, slugField, Where } from 'payload'
 
+import { revalidateProductAfterChange, revalidateProductAfterDelete } from './hooks/revalidateStorefront'
+
 export const ProductsCollection: CollectionOverride = ({ defaultCollection }) => ({
   ...defaultCollection,
+  hooks: {
+    ...defaultCollection?.hooks,
+    afterChange: [...(defaultCollection?.hooks?.afterChange ?? []), revalidateProductAfterChange],
+    afterDelete: [...(defaultCollection?.hooks?.afterDelete ?? []), revalidateProductAfterDelete],
+  },
   admin: {
     ...defaultCollection?.admin,
     defaultColumns: ['title', 'enableVariants', '_status', 'variants.variants'],
@@ -53,9 +60,20 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
     meta: true,
     videos: true,
     featuredInVideoShowcase: true,
+    tagline: true,
   },
   fields: [
     { name: 'title', type: 'text', required: true },
+    {
+      name: 'tagline',
+      type: 'text',
+      label: 'Phrase courte (FR)',
+      maxLength: 80,
+      admin: {
+        description:
+          'Ce que fait le produit, en une ligne et en français. Affichée sous le nom, sur la fiche et dans la boutique. Ex. « Masque collagène de nuit, peau rebondie au réveil ».',
+      },
+    },
     {
       type: 'tabs',
       tabs: [
@@ -77,6 +95,18 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
               }),
               label: false,
               required: false,
+            },
+            {
+              name: 'howToUse',
+              type: 'array',
+              label: 'Comment l’utiliser',
+              labels: { singular: 'Étape', plural: 'Étapes' },
+              admin: {
+                description:
+                  'Étapes courtes, dans l’ordre. Affichées en liste numérotée sur la fiche produit. Une vidéo tutoriel s’ajoute dans l’onglet Videos.',
+                initCollapsed: false,
+              },
+              fields: [{ name: 'step', type: 'text', label: 'Étape', required: true }],
             },
             {
               name: 'gallery',
@@ -297,6 +327,16 @@ export const ProductsCollection: CollectionOverride = ({ defaultCollection }) =>
           ],
         },
       ],
+    },
+    {
+      name: 'searchKeywords',
+      type: 'text',
+      label: 'Mots-clés de recherche',
+      admin: {
+        position: 'sidebar',
+        description:
+          'Mots que les clientes tapent, séparés par des virgules : masque, acné, peau sèche, hydratant…',
+      },
     },
     {
       name: 'categories',

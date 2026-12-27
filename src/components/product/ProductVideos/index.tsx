@@ -122,7 +122,7 @@ export function ProductVideos({ videos, productTitle }: ProductVideosProps) {
   return (
     <>
       <div className="py-8">
-        <h2 className="text-2xl font-serif font-bold mb-6">Vidéos du Produit</h2>
+        <h2 className="text-2xl font-serif font-medium mb-6">Comment l’utiliser, en vidéo</h2>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
           {videos.map((video, index) => {

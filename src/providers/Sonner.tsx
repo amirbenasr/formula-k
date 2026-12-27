@@ -10,7 +10,7 @@ export const SonnerProvider = ({ children }: { children?: React.ReactNode }) => 
     <>
       {children}
 
-      <Toaster richColors position="bottom-left" theme={theme || 'light'} />
+      <Toaster richColors position="top-center" theme={theme || 'light'} />
     </>
   )
 }

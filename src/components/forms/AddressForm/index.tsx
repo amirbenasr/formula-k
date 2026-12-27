@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAddresses } from '@payloadcms/plugin-ecommerce/client/react'
-import { defaultCountries as supportedCountries } from '@payloadcms/plugin-ecommerce/client/react'
+import { GOVERNORATES, TUNISIA } from '@/lib/tunisia'
 import { Address, Config } from '@/payload-types'
 import {
   Select,
@@ -16,7 +16,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
-import { titles } from './constants'
 import { Button } from '@/components/ui/button'
 import { deepMergeSimple } from 'payload/shared'
 import { FormError } from '@/components/forms/FormError'
@@ -58,8 +57,15 @@ export const AddressForm: React.FC<Props> = ({
     formState: { errors },
     setValue,
   } = useForm<AddressFormValues>({
-    defaultValues: initialData,
+    // The shop only delivers in Tunisia; older saved addresses get corrected on save.
+    defaultValues: { ...initialData, country: TUNISIA.value },
   })
+
+  // Keep a governorate typed by hand in an older address selectable.
+  const governorateOptions: string[] =
+    initialData?.state && !(GOVERNORATES as readonly string[]).includes(initialData.state)
+      ? [initialData.state, ...GOVERNORATES]
+      : [...GOVERNORATES]
 
   const { createAddress, updateAddress } = useAddresses()
 
@@ -84,31 +90,12 @@ export const AddressForm: React.FC<Props> = ({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-6">
-        <FormItem className="sm:col-span-2">
-          <Label htmlFor="title">Civilité</Label>
-          <Select
-            {...register('title')}
-            defaultValue={initialData?.title || ''}
-            onValueChange={(value) => {
-              setValue('title', value, { shouldValidate: true })
-            }}
-          >
-            <SelectTrigger className="w-full" id="title">
-              <SelectValue placeholder="Civilité" />
-            </SelectTrigger>
-            <SelectContent>
-              {titles.map((title) => (
-                <SelectItem key={title} value={title}>
-                  {title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {errors.title ? <FormError message={errors.title.message} /> : null}
-        </FormItem>
+      {/* Cash on delivery in Tunisia only: the courier needs a name, a phone, a
+          governorate, a city and a street. Everything else is optional or fixed. */}
+      <input type="hidden" {...register('country')} />
 
-        <FormItem className="sm:col-span-2">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-6">
+        <FormItem className="sm:col-span-3">
           <Label htmlFor="firstName">Prénom*</Label>
           <Input
             autoComplete="given-name"
@@ -118,7 +105,7 @@ export const AddressForm: React.FC<Props> = ({
           {errors.firstName ? <FormError message={errors.firstName.message} /> : null}
         </FormItem>
 
-        <FormItem className="sm:col-span-2">
+        <FormItem className="sm:col-span-3">
           <Label htmlFor="lastName">Nom*</Label>
           <Input
             autoComplete="family-name"
@@ -128,13 +115,13 @@ export const AddressForm: React.FC<Props> = ({
           {errors.lastName ? <FormError message={errors.lastName.message} /> : null}
         </FormItem>
 
-        <FormItem className="sm:col-span-3">
-          <Label htmlFor="phone">Téléphone</Label>
+        <FormItem className="sm:col-span-6">
+          <Label htmlFor="phone">Téléphone*</Label>
           <Input
             autoComplete="tel"
             id="phone"
             inputMode="tel"
-            placeholder="+216 __ ___ ___"
+            placeholder="22 123 456"
             type="tel"
             {...register('phone', {
               required: 'Le téléphone est obligatoire pour la livraison.',
@@ -143,13 +130,42 @@ export const AddressForm: React.FC<Props> = ({
                 'Numéro tunisien à 8 chiffres, ex. 22 123 456.',
             })}
           />
+          <p className="text-xs text-muted">Le livreur vous appelle avant de passer.</p>
           {errors.phone ? <FormError message={errors.phone.message} /> : null}
         </FormItem>
 
         <FormItem className="sm:col-span-3">
-          <Label htmlFor="company">Société (optionnel)</Label>
-          <Input autoComplete="organization" id="company" {...register('company')} />
-          {errors.company ? <FormError message={errors.company.message} /> : null}
+          <Label htmlFor="state">Gouvernorat*</Label>
+          <Select
+            {...register('state', { required: 'Le gouvernorat est obligatoire.' })}
+            defaultValue={initialData?.state || ''}
+            onValueChange={(value) => {
+              setValue('state', value, { shouldValidate: true })
+            }}
+          >
+            <SelectTrigger className="w-full" id="state">
+              <SelectValue placeholder="Choisir" />
+            </SelectTrigger>
+            <SelectContent>
+              {governorateOptions.map((governorate) => (
+                <SelectItem key={governorate} value={governorate}>
+                  {governorate}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {errors.state ? <FormError message={errors.state.message} /> : null}
+        </FormItem>
+
+        <FormItem className="sm:col-span-3">
+          <Label htmlFor="city">Ville*</Label>
+          <Input
+            autoComplete="address-level2"
+            id="city"
+            placeholder="ex. La Marsa"
+            {...register('city', { required: 'La ville est obligatoire.' })}
+          />
+          {errors.city ? <FormError message={errors.city.message} /> : null}
         </FormItem>
 
         <FormItem className="sm:col-span-6">
@@ -163,82 +179,30 @@ export const AddressForm: React.FC<Props> = ({
           {errors.addressLine1 ? <FormError message={errors.addressLine1.message} /> : null}
         </FormItem>
 
-        <FormItem className="sm:col-span-6">
-          <Label htmlFor="addressLine2">Complément d’adresse (optionnel)</Label>
+        <FormItem className="sm:col-span-4">
+          <Label htmlFor="addressLine2">Complément (optionnel)</Label>
           <Input
             autoComplete="address-line2"
             id="addressLine2"
-            placeholder="Appartement, étage, résidence…"
+            placeholder="Appartement, étage, repère…"
             {...register('addressLine2')}
           />
           {errors.addressLine2 ? <FormError message={errors.addressLine2.message} /> : null}
         </FormItem>
 
         <FormItem className="sm:col-span-2">
-          <Label htmlFor="city">Ville*</Label>
-          <Input
-            autoComplete="address-level2"
-            id="city"
-            {...register('city', { required: 'La ville est obligatoire.' })}
-          />
-          {errors.city ? <FormError message={errors.city.message} /> : null}
-        </FormItem>
-
-        <FormItem className="sm:col-span-2">
-          <Label htmlFor="state">Gouvernorat</Label>
-          <Input autoComplete="address-level1" id="state" {...register('state')} />
-          {errors.state ? <FormError message={errors.state.message} /> : null}
-        </FormItem>
-
-        <FormItem className="sm:col-span-2">
-          <Label htmlFor="postalCode">Code postal*</Label>
+          <Label htmlFor="postalCode">Code postal (optionnel)</Label>
           <Input
             autoComplete="postal-code"
             id="postalCode"
             inputMode="numeric"
-            {...register('postalCode', { required: 'Le code postal est obligatoire.' })}
+            {...register('postalCode')}
           />
           {errors.postalCode ? <FormError message={errors.postalCode.message} /> : null}
         </FormItem>
-
-        <FormItem className="sm:col-span-6">
-          <Label htmlFor="country">Pays*</Label>
-          <Select
-            {...register('country', {
-              required: 'Le pays est obligatoire.',
-            })}
-            defaultValue={initialData?.country || ''}
-            onValueChange={(value) => {
-              setValue('country', value, { shouldValidate: true })
-            }}
-            required
-          >
-            <SelectTrigger className="w-full" id="country">
-              <SelectValue placeholder="Pays" />
-            </SelectTrigger>
-            <SelectContent>
-              {supportedCountries.map((country) => {
-                const value = typeof country === 'string' ? country : country.value
-                const label =
-                  typeof country === 'string'
-                    ? country
-                    : typeof country.label === 'string'
-                      ? country.label
-                      : value
-
-                return (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                )
-              })}
-            </SelectContent>
-          </Select>
-          {errors.country ? <FormError message={errors.country.message} /> : null}
-        </FormItem>
       </div>
 
-      <Button className="w-full sm:w-auto" type="submit">
+      <Button className="w-full sm:w-auto" size="lg" type="submit">
         Enregistrer l’adresse
       </Button>
     </form>

@@ -62,7 +62,9 @@ export const CreateAddressModal: React.FC<Props> = ({
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl font-medium">{modalTitle}</DialogTitle>
           <DialogDescription>
-            Cette adresse sera enregistrée dans votre compte pour vos prochaines commandes.
+            {skipSubmission
+              ? 'Pour la livraison de cette commande. Vous payez en espèces à la réception.'
+              : 'Cette adresse sera enregistrée dans votre compte pour vos prochaines commandes.'}
           </DialogDescription>
         </DialogHeader>
 

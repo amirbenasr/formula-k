@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { getPayload } from 'payload'
 import React from 'react'
 
+export const revalidate = 300
+
 export const metadata: Metadata = {
   description:
     'Toutes les marques coréennes disponibles chez Formula K : Anua, COSRX, Beauty of Joseon, SKIN1004, Round Lab et plus encore.',

@@ -12,6 +12,13 @@ import { getPayload } from 'payload'
 
 import { getBestSellers, getCategoryShowcase, getFreshProducts } from '@/utilities/storefront'
 
+/**
+ * Rebuild at most every 5 minutes. Product edits also revalidate this page right
+ * away (src/collections/Products/hooks/revalidateStorefront.ts); this is the
+ * safety net for stock that changes through orders.
+ */
+export const revalidate = 300
+
 export const metadata = {
   title: 'Formula K | K-Beauty en Tunisie — livraison 24-48h, paiement à la livraison',
   description:

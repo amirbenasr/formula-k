@@ -3,23 +3,14 @@ import type { Footer } from '@/payload-types'
 import { FooterMenu } from '@/components/Footer/menu'
 import { NewsletterForm } from '@/components/Footer/NewsletterForm'
 import { LogoIcon } from '@/components/icons/logo'
-import { PaletteSelector } from '@/providers/Palette/PaletteSelector'
-import { ThemeSelector } from '@/providers/Theme/ThemeSelector'
 import { getCachedGlobal } from '@/utilities/getGlobals'
+import { WHATSAPP_NUMBER } from '@/lib/whatsapp'
 import { Banknote, Facebook, Instagram, MessageCircle, Sparkles, Truck } from 'lucide-react'
 import Link from 'next/link'
 import React, { Suspense } from 'react'
 
 const { COMPANY_NAME, SITE_NAME, SMTP_FROM_ADDRESS } = process.env
 
-/**
- * WhatsApp, international format without "+". NEXT_PUBLIC_WHATSAPP_NUMBER
- * overrides the default; an empty value hides the link.
- */
-const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '21654041337').replace(
-  /\D/g,
-  '',
-)
 
 const socialLinks = [
   { href: 'https://www.instagram.com/formula.k.tn/', label: 'Instagram', Icon: Instagram },
@@ -205,14 +196,6 @@ export async function Footer() {
             <p className="text-center text-sm text-muted sm:text-right">
               &copy; {copyrightDate} {copyrightName}. Tous droits réservés.
             </p>
-          </div>
-
-          {/* Appearance tooling for previewing palettes/themes. Kept out of the
-              main row so it never squeezes the shopper-facing content on mobile. */}
-          <div className="flex flex-wrap items-center justify-center gap-3 border-t border-border/40 pt-4 text-xs text-muted sm:justify-end">
-            <span className="text-[11px] tracking-wide uppercase opacity-70">Aperçu</span>
-            <ThemeSelector />
-            <PaletteSelector />
           </div>
         </div>
       </div>
