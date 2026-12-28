@@ -345,6 +345,10 @@ export interface Order {
 export interface Product {
   id: number;
   title: string;
+  /**
+   * Ce que fait le produit, en une ligne et en français. Affichée sous le nom, sur la fiche et dans la boutique. Ex. « Masque collagène de nuit, peau rebondie au réveil ».
+   */
+  tagline?: string | null;
   description?: {
     root: {
       type: string;
@@ -360,6 +364,15 @@ export interface Product {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Étapes courtes, dans l’ordre. Affichées en liste numérotée sur la fiche produit. Une vidéo tutoriel s’ajoute dans l’onglet Videos.
+   */
+  howToUse?:
+    | {
+        step: string;
+        id?: string | null;
+      }[]
+    | null;
   gallery?:
     | {
         image: number | Media;
@@ -423,6 +436,10 @@ export interface Product {
     image?: (number | null) | Media;
     description?: string | null;
   };
+  /**
+   * Mots que les clientes tapent, séparés par des virgules : masque, acné, peau sèche, hydratant…
+   */
+  searchKeywords?: string | null;
   categories?: (number | Category)[] | null;
   brand: number | Brand;
   /**
@@ -1115,6 +1132,7 @@ export interface Address {
   state?: string | null;
   postalCode?: string | null;
   country:
+    | 'TN'
     | 'US'
     | 'GB'
     | 'CA'
@@ -2295,7 +2313,14 @@ export interface VariantOptionsSelect<T extends boolean = true> {
  */
 export interface ProductsSelect<T extends boolean = true> {
   title?: T;
+  tagline?: T;
   description?: T;
+  howToUse?:
+    | T
+    | {
+        step?: T;
+        id?: T;
+      };
   gallery?:
     | T
     | {
@@ -2336,6 +2361,7 @@ export interface ProductsSelect<T extends boolean = true> {
         image?: T;
         description?: T;
       };
+  searchKeywords?: T;
   categories?: T;
   brand?: T;
   generateSlug?: T;

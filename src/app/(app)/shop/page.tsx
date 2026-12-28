@@ -56,6 +56,7 @@ export default async function ShopPage({ searchParams }: Props) {
       enableVariants: true,
       variants: true,
       createdAt: true,
+      tagline: true,
     },
     ...(sort ? { sort } : { sort: 'title' }),
     where: {
@@ -86,6 +87,10 @@ export default async function ShopPage({ searchParams }: Props) {
                       like: searchValue,
                     },
                   },
+                  // French words shoppers type (« masque », « acné ») live here,
+                  // not in the English product names.
+                  { tagline: { like: searchValue } },
+                  { searchKeywords: { like: searchValue } },
                 ],
               },
             ]

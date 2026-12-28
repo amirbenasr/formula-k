@@ -407,11 +407,6 @@ export const CheckoutPage: React.FC = () => {
           </div>
 
           <Step
-            description={
-              contactReady
-                ? undefined
-                : 'Renseignez votre e-mail pour continuer, ou connectez-vous à votre compte.'
-            }
             step={1}
             title="Contact"
           >
@@ -463,19 +458,13 @@ export const CheckoutPage: React.FC = () => {
             )}
           </Step>
 
+          {/* The address no longer waits for the email: shoppers fill the form in
+              any order, and the order button checks both. */}
           <Step
-            description={
-              contactReady ? undefined : 'Disponible dès que votre e-mail est renseigné.'
-            }
             step={2}
             title={billingAddressSameAsShipping ? 'Adresse de livraison' : 'Adresses'}
           >
-            <div
-              className={cn(
-                'flex flex-col gap-4',
-                !contactReady && 'pointer-events-none opacity-50',
-              )}
-            >
+            <div className="flex flex-col gap-4">
               {billingAddress ? (
                 <div className="rounded-xl border border-border bg-background p-4">
                   <AddressItem
@@ -508,7 +497,6 @@ export const CheckoutPage: React.FC = () => {
                     callback={(address) => {
                       setBillingAddress(address)
                     }}
-                    disabled={!contactReady}
                     skipSubmission={true}
                   />
                 </div>
@@ -517,7 +505,6 @@ export const CheckoutPage: React.FC = () => {
               <div className="flex items-start gap-3 rounded-xl border border-border bg-background p-4">
                 <Checkbox
                   checked={billingAddressSameAsShipping}
-                  disabled={!contactReady}
                   id="shippingTheSameAsBilling"
                   onCheckedChange={(state) => {
                     setBillingAddressSameAsShipping(state as boolean)
@@ -561,7 +548,6 @@ export const CheckoutPage: React.FC = () => {
                       callback={(address) => {
                         setShippingAddress(address)
                       }}
-                      disabled={!contactReady}
                       skipSubmission={true}
                     />
                   </div>
@@ -663,6 +649,11 @@ export const CheckoutPage: React.FC = () => {
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">Total</p>
             <Price amount={total} className="text-lg font-semibold" />
+            {!canPlaceOrder ? (
+              <p className="truncate text-[11px] text-muted">
+                {!contactReady ? 'Il manque votre e-mail' : 'Il manque votre adresse'}
+              </p>
+            ) : null}
           </div>
           <Button
             className="shrink-0"

@@ -86,9 +86,8 @@ export function BuyPanel({ product }: Props) {
           currency: PIXEL_CURRENCY,
           value: (selectedVariant?.priceInUSD ?? product.priceInUSD ?? 0) * quantity,
         })
-        toast.success('Ajouté au panier', {
-          description: quantity > 1 ? `${quantity} × ${product.title}` : product.title,
-        })
+        // The cart drawer opening is the confirmation. A toast on top of it used
+        // to cover the drawer's total and checkout button on phones.
         window.dispatchEvent(new CustomEvent('fk:open-cart'))
       } catch {
         toast.error("Impossible d'ajouter ce produit", {

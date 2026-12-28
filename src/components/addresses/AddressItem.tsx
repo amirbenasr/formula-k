@@ -51,7 +51,7 @@ export const AddressItem: React.FC<Props> = ({
           {address.addressLine2 ? `, ${address.addressLine2}` : ''}
         </p>
         {cityLine ? <p>{cityLine}</p> : null}
-        {address.country ? <p>{address.country}</p> : null}
+        {address.country ? <p>{address.country === 'TN' ? 'Tunisie' : address.country}</p> : null}
       </div>
 
       {!hideActions && address.id ? (

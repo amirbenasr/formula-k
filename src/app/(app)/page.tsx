@@ -8,9 +8,22 @@ import { TrustBar } from '@/components/home/TrustBar'
 import type { ProductCardProduct } from '@/components/ProductCard'
 import { VideoShowcase } from '@/components/VideoShowcase'
 import config from '@payload-config'
+import { unstable_cache } from 'next/cache'
 import { getPayload } from 'payload'
 
 import { getBestSellers, getCategoryShowcase, getFreshProducts } from '@/utilities/storefront'
+import { STOREFRONT_CACHE_TAG } from '@/utilities/storefrontCache'
+
+/**
+ * Rendered on request from cached data, never prerendered at build time.
+ *
+ * Preview and staging builds run against a database that is only migrated
+ * after the merge, so a build-time render broke every build that added a
+ * product column. The data cache below keeps the page as fast as a static one:
+ * product saves clear it at once (src/collections/Products/hooks/revalidateStorefront.ts)
+ * and it expires after 5 minutes for stock that changes through orders.
+ */
+export const dynamic = 'force-dynamic'
 
 export const metadata = {
   title: 'Formula K | K-Beauty en Tunisie — livraison 24-48h, paiement à la livraison',
@@ -31,12 +44,12 @@ const VIDEO_COUNT = 12
  */
 const CATALOGUE_FETCH = 24
 
-export default async function HomePage() {
-  const payload = await getPayload({ config })
+const getHomeData = unstable_cache(
+  async () => {
+    const payload = await getPayload({ config })
 
-  // One round of queries, run in parallel: the storefront must feel instant.
-  const [freshProducts, salesHistory, categoryShowcase, brandsResult, videoProductsResult] =
-    await Promise.all([
+    // One round of queries, run in parallel: the storefront must feel instant.
+    return Promise.all([
       getFreshProducts(payload, CATALOGUE_FETCH),
       getBestSellers(payload, BEST_SELLERS_COUNT),
       getCategoryShowcase(payload, 8),
@@ -61,6 +74,14 @@ export default async function HomePage() {
         },
       }),
     ])
+  },
+  ['home-page-data'],
+  { revalidate: 300, tags: [STOREFRONT_CACHE_TAG] },
+)
+
+export default async function HomePage() {
+  const [freshProducts, salesHistory, categoryShowcase, brandsResult, videoProductsResult] =
+    await getHomeData()
 
   /**
    * Every section claims from the same id set, so a product can only ever be

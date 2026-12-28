@@ -9,11 +9,13 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion'
-import { BadgeCheck, CreditCard, Truck } from 'lucide-react'
+import { whatsappLink } from '@/lib/whatsapp'
+import { BadgeCheck, CreditCard, MessageCircle, PlayCircle, Truck } from 'lucide-react'
 import Link from 'next/link'
 import React, { Suspense } from 'react'
 
 import { BuyPanel } from './BuyPanel'
+import { StickyBuyBar } from './StickyBuyBar'
 import { VariantSelector } from './VariantSelector'
 import { useCurrency } from '@payloadcms/plugin-ecommerce/client/react'
 import { StockIndicator } from '@/components/product/StockIndicator'
@@ -68,6 +70,10 @@ export function ProductDescription({ product }: { product: Product }) {
 
   const brand = typeof product.brand === 'object' && product.brand ? product.brand : undefined
 
+  const howToUse = (product.howToUse ?? []).filter((step) => step.step?.trim())
+  const hasTutorial = Boolean(product.videos?.length)
+  const helpLink = whatsappLink(`Bonjour, j’ai une question sur « ${product.title} ».`)
+
   const categories = (product.categories ?? []).filter(
     (category): category is Category => typeof category === 'object' && category !== null,
   )
@@ -88,6 +94,10 @@ export function ProductDescription({ product }: { product: Product }) {
           {product.title}
         </h1>
 
+        {product.tagline ? (
+          <p className="text-base leading-snug text-foreground/80">{product.tagline}</p>
+        ) : null}
+
         <div className="text-xl font-semibold tracking-tight text-foreground">
           {hasVariants ? (
             <Price highestAmount={highestAmount} lowestAmount={lowestAmount} />
@@ -107,8 +117,39 @@ export function ProductDescription({ product }: { product: Product }) {
         </Suspense>
       ) : null}
 
+      <div className="flex flex-col gap-3" id="buy-panel">
+        <Suspense fallback={null}>
+          <BuyPanel product={product} />
+        </Suspense>
+
+        {hasTutorial || helpLink ? (
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {hasTutorial ? (
+              <a
+                className="inline-flex min-h-6 items-center gap-1.5 font-medium text-primary-ink hover:underline"
+                href="#tutoriel"
+              >
+                <PlayCircle className="h-4 w-4" />
+                Voir comment l’utiliser
+              </a>
+            ) : null}
+            {helpLink ? (
+              <a
+                className="inline-flex min-h-6 items-center gap-1.5 font-medium text-foreground/80 hover:text-primary-ink hover:underline"
+                href={helpLink}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Une question ? On vous répond sur WhatsApp
+              </a>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
       <Suspense fallback={null}>
-        <BuyPanel product={product} />
+        <StickyBuyBar product={product} />
       </Suspense>
 
       {/* Same reassurance treatment as the site-wide trust strip. */}
@@ -130,6 +171,33 @@ export function ProductDescription({ product }: { product: Product }) {
 
       {product.description ? (
         <RichText className="text-sm" data={product.description} enableGutter={false} />
+      ) : null}
+
+      {howToUse.length ? (
+        <section aria-labelledby="how-to-use" className="surface surface-pad">
+          <h2 className="mb-3 font-serif text-lg font-medium text-foreground" id="how-to-use">
+            Comment l’utiliser
+          </h2>
+          <ol className="flex flex-col gap-3">
+            {howToUse.map((step, index) => (
+              <li className="flex gap-3 text-sm text-foreground/90" key={step.id ?? index}>
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary-ink">
+                  {index + 1}
+                </span>
+                <span className="pt-0.5">{step.step}</span>
+              </li>
+            ))}
+          </ol>
+          {hasTutorial ? (
+            <a
+              className="mt-4 inline-flex min-h-6 items-center gap-1.5 text-sm font-medium text-primary-ink hover:underline"
+              href="#tutoriel"
+            >
+              <PlayCircle className="h-4 w-4" />
+              Voir la vidéo
+            </a>
+          ) : null}
+        </section>
       ) : null}
 
       <Accordion className="surface surface-pad" collapsible type="single">

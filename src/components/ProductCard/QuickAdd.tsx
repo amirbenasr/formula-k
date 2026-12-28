@@ -48,7 +48,7 @@ export function QuickAdd({ productId, title, requiresVariant, soldOut, className
           currency: PIXEL_CURRENCY,
         })
         setJustAdded(true)
-        toast.success('Ajouté au panier', { description: title })
+        // The cart drawer opening is the confirmation (no toast over its button).
         window.dispatchEvent(new CustomEvent('fk:open-cart'))
         window.setTimeout(() => setJustAdded(false), 2500)
       } catch {

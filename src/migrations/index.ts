@@ -7,6 +7,7 @@ import * as migration_20261021_104936_add_media_provenance from './20261021_1049
 import * as migration_20261021_171502_add_ai_conversations from './20261021_171502_add_ai_conversations';
 import * as migration_20261202_194124_add_subscribers from './20261202_194124_add_subscribers';
 import * as migration_20261202_203512_add_promo_codes from './20261202_203512_add_promo_codes';
+import * as migration_20261227_232025_storefront_ux_tunisia from './20261227_232025_storefront_ux_tunisia';
 
 export const migrations = [
   {
@@ -52,6 +53,11 @@ export const migrations = [
   {
     up: migration_20261202_203512_add_promo_codes.up,
     down: migration_20261202_203512_add_promo_codes.down,
-    name: '20261202_203512_add_promo_codes'
+    name: '20261202_203512_add_promo_codes',
+  },
+  {
+    up: migration_20261227_232025_storefront_ux_tunisia.up,
+    down: migration_20261227_232025_storefront_ux_tunisia.down,
+    name: '20261227_232025_storefront_ux_tunisia'
   },
 ];

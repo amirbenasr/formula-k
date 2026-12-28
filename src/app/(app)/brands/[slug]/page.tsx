@@ -87,6 +87,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
       enableVariants: true,
       variants: true,
       createdAt: true,
+      tagline: true,
     },
     ...(sort ? { sort } : { sort: 'title' }),
     where: {
